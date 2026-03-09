@@ -8,7 +8,7 @@ export type GameScreen =
   | "outcome";
 
 export interface FaceFeature {
-  id: number;
+  id: number | string;
   [key: string]: any;
 }
 
@@ -25,8 +25,8 @@ export interface FaceObject {
   nose: FaceFeature;
   mouth: FaceFeature;
   eyebrow: FaceFeature;
-  beard?: FaceFeature | null;
-  glasses?: any;
+  facialHair?: FaceFeature;
+  glasses?: FaceFeature;
   fatness: number;
   [key: string]: any;
 }
@@ -37,7 +37,8 @@ export interface FeatureOptions {
   nose: FaceFeature[];
   mouth: FaceFeature[];
   eyebrow: FaceFeature[];
-  beard: FaceFeature[];
+  facialHair: FaceFeature[];
+  glasses: FaceFeature[];
 }
 
 export interface FeatureIndices {
@@ -46,7 +47,8 @@ export interface FeatureIndices {
   nose: number;
   mouth: number;
   eyebrow: number;
-  beard: number;
+  facialHair: number;
+  glasses: number;
   fat: number;
 }
 
@@ -62,15 +64,9 @@ export interface GameState {
   accessToken: string | null;
 
   suspectFace: FaceObject | null;
-  suspectGender: string;
   suspectSkin: string;
   suspectHasGlasses: boolean;
   suspectHasBeard: boolean;
-
-  builderGender: string;
-  builderSkin: string;
-  builderGlasses: boolean;
-  builderBeard: boolean;
 
   opts: FeatureOptions;
   idx: FeatureIndices;
@@ -95,18 +91,12 @@ export const initialGameState: GameState = {
   accessToken: null,
 
   suspectFace: null,
-  suspectGender: "male",
   suspectSkin: "WHITE",
   suspectHasGlasses: false,
   suspectHasBeard: false,
 
-  builderGender: "male",
-  builderSkin: "WHITE",
-  builderGlasses: false,
-  builderBeard: false,
-
-  opts: { hair: [], eye: [], nose: [], mouth: [], eyebrow: [], beard: [] },
-  idx: { hair: 0, eye: 0, nose: 0, mouth: 0, eyebrow: 0, beard: 0, fat: 2 },
+  opts: { hair: [], eye: [], nose: [], mouth: [], eyebrow: [], facialHair: [], glasses: [] },
+  idx: { hair: 0, eye: 0, nose: 0, mouth: 0, eyebrow: 0, facialHair: 0, glasses: 0, fat: 2 },
 
   lineupFaces: [],
   suspectPos: -1,

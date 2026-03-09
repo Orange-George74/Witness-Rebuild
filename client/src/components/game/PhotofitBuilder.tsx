@@ -22,6 +22,14 @@ function skinLabelFromColor(color: string): SkinLabel {
   return "WHITE";
 }
 
+function hasGlasses(face: FaceObject): boolean {
+  return !!(face.glasses && face.glasses.id && face.glasses.id !== "none");
+}
+
+function hasBeard(face: FaceObject): boolean {
+  return !!(face.facialHair && face.facialHair.id && face.facialHair.id !== "none");
+}
+
 export default function PhotofitBuilder({
   suspectFace,
   opts,
@@ -32,7 +40,6 @@ export default function PhotofitBuilder({
   onSubmit,
 }: PhotofitBuilderProps) {
   const attemptsRemaining = 3 - retryCount;
-  const [gender, setGender] = useState<"male" | "female">("male");
   const [skin, setSkin] = useState<SkinLabel>("WHITE");
   const [glasses, setGlasses] = useState(false);
   const [beard, setBeard] = useState(false);
@@ -59,7 +66,6 @@ export default function PhotofitBuilder({
       body: {
         ...baseFace.body,
         color: SKIN_TONES[skin],
-        gender,
       },
       fatness: FATNESS_MAP[FATNESS_LABELS[idx.fat]],
     };
@@ -70,36 +76,37 @@ export default function PhotofitBuilder({
     if (opts.mouth[idx.mouth]) face.mouth = { ...opts.mouth[idx.mouth] };
     if (opts.eyebrow[idx.eyebrow]) face.eyebrow = { ...opts.eyebrow[idx.eyebrow] };
 
-    if (glasses) {
-      face.glasses = baseFace.glasses || suspectFace.glasses || { id: "glasses", svg: {} };
+    if (glasses && opts.glasses.length > 0) {
+      face.glasses = { ...opts.glasses[idx.glasses] };
     } else {
-      face.glasses = undefined;
-      delete face.glasses;
+      face.glasses = { id: "none" };
     }
 
-    if (beard && gender === "male") {
-      if (opts.beard[idx.beard]) {
-        face.beard = { ...opts.beard[idx.beard] };
-      } else {
-        face.beard = baseFace.beard || suspectFace.beard || { id: 1 };
-      }
+    if (beard && opts.facialHair.length > 0) {
+      face.facialHair = { ...opts.facialHair[idx.facialHair] };
     } else {
-      face.beard = undefined;
-      delete face.beard;
+      face.facialHair = { id: "none" };
     }
 
     return face;
-  }, [gender, skin, glasses, beard, idx, opts, baseFace, suspectFace]);
+  }, [skin, glasses, beard, idx, opts, baseFace]);
 
   const cycleFeature = useCallback(
     (feature: keyof FeatureIndices, dir: number) => {
       setIdx((prev) => {
-        const arr =
-          feature === "fat"
-            ? FATNESS_LABELS
-            : opts[feature as keyof FeatureOptions];
-        if (!arr || arr.length === 0) return prev;
-        const len = arr.length;
+        let len: number;
+        if (feature === "fat") {
+          len = FATNESS_LABELS.length;
+        } else if (feature === "facialHair") {
+          len = opts.facialHair.length;
+        } else if (feature === "glasses") {
+          len = opts.glasses.length;
+        } else {
+          const arr = opts[feature as keyof FeatureOptions];
+          if (!arr) return prev;
+          len = arr.length;
+        }
+        if (len === 0) return prev;
         const next = (prev[feature] + dir + len) % len;
         return { ...prev, [feature]: next };
       });
@@ -112,18 +119,19 @@ export default function PhotofitBuilder({
 
     let score = 0;
 
-    if (gender === suspectFace.body.gender) score += 3;
-
     const suspSkin = skinLabelFromColor(suspectFace.body.color);
     if (skin === suspSkin) score += 3;
 
-    const suspHasGlasses = !!suspectFace.glasses;
+    const suspHasGlasses = hasGlasses(suspectFace);
     if (glasses === suspHasGlasses) score += 3;
 
-    const suspHasBeard = !!suspectFace.beard;
+    const suspHasBeard = hasBeard(suspectFace);
     if (beard === suspHasBeard) score += 3;
 
     if (builderFace.hair?.id === suspectFace.hair?.id) score += 3;
+
+    if (glasses && suspHasGlasses && builderFace.glasses?.id === suspectFace.glasses?.id) score += 2;
+    if (beard && suspHasBeard && builderFace.facialHair?.id === suspectFace.facialHair?.id) score += 2;
 
     if (builderFace.eye?.id === suspectFace.eye?.id) score += 1;
     if (builderFace.nose?.id === suspectFace.nose?.id) score += 1;
@@ -135,14 +143,14 @@ export default function PhotofitBuilder({
     if (builderFat === suspFat) score += 1;
 
     return score;
-  }, [builderFace, suspectFace, gender, skin, glasses, beard]);
+  }, [builderFace, suspectFace, skin, glasses, beard]);
 
   const handleSubmit = useCallback(() => {
     if (submittedRef.current || !builderFace) return;
     submittedRef.current = true;
 
     const score = calcScore();
-    const maxScore = 20;
+    const maxScore = 21;
     const pct = Math.round((score / maxScore) * 100);
     const pass = pct >= 60;
 
@@ -164,24 +172,29 @@ export default function PhotofitBuilder({
         pass: false,
       });
     }
-  }, [calcScore, builderFace, onSubmit]);
+  }, [calcScore, builderFace, onSubmit, attemptsRemaining]);
 
   const handleRetry = useCallback(() => {
     submittedRef.current = false;
     setResultMsg(null);
-    setGender("male");
     setSkin("WHITE");
     setGlasses(false);
     setBeard(false);
     setBaseFace(null);
-    setIdx({ hair: 0, eye: 0, nose: 0, mouth: 0, eyebrow: 0, beard: 0, fat: 2 });
-    onSubmit(-1, 20, builderFace!);
+    setIdx({ hair: 0, eye: 0, nose: 0, mouth: 0, eyebrow: 0, facialHair: 0, glasses: 0, fat: 2 });
+    onSubmit(-1, 21, builderFace!);
   }, [onSubmit, builderFace]);
 
   const featureLabel = (feature: keyof FeatureOptions, index: number): string => {
     const arr = opts[feature];
     if (!arr || arr.length === 0) return "---";
-    return `STYLE ${String(index + 1).padStart(2, "0")}`;
+    const item = arr[index];
+    if (!item) return "---";
+    const id = String(item.id);
+    if (id.length > 12) {
+      return id.substring(0, 12) + "…";
+    }
+    return id;
   };
 
   return (
@@ -206,23 +219,6 @@ export default function PhotofitBuilder({
         </div>
 
         <div className="flex flex-col gap-2.5 w-full">
-          <ControlRow label="GENDER">
-            <ToggleButton
-              active={gender === "male"}
-              onClick={() => setGender("male")}
-              testId="button-gender-male"
-            >
-              MALE
-            </ToggleButton>
-            <ToggleButton
-              active={gender === "female"}
-              onClick={() => setGender("female")}
-              testId="button-gender-female"
-            >
-              FEMALE
-            </ToggleButton>
-          </ControlRow>
-
           <ControlRow label="SKIN TONE">
             {SKIN_LABELS.map((s) => (
               <button
@@ -305,35 +301,41 @@ export default function PhotofitBuilder({
             </ToggleButton>
           </ControlRow>
 
-          {gender === "male" && (
-            <>
-              <ControlRow label="BEARD">
-                <ToggleButton
-                  active={beard}
-                  onClick={() => setBeard(true)}
-                  testId="button-beard-yes"
-                >
-                  YES
-                </ToggleButton>
-                <ToggleButton
-                  active={!beard}
-                  onClick={() => setBeard(false)}
-                  testId="button-beard-no"
-                >
-                  NO
-                </ToggleButton>
-              </ControlRow>
+          {glasses && opts.glasses.length > 0 && (
+            <CycleRow
+              label="GLASSES STYLE"
+              value={featureLabel("glasses", idx.glasses)}
+              onPrev={() => cycleFeature("glasses", -1)}
+              onNext={() => cycleFeature("glasses", 1)}
+              testId="glasses"
+            />
+          )}
 
-              {beard && (
-                <CycleRow
-                  label="BEARD STYLE"
-                  value={featureLabel("beard", idx.beard)}
-                  onPrev={() => cycleFeature("beard", -1)}
-                  onNext={() => cycleFeature("beard", 1)}
-                  testId="beard"
-                />
-              )}
-            </>
+          <ControlRow label="FACIAL HAIR">
+            <ToggleButton
+              active={beard}
+              onClick={() => setBeard(true)}
+              testId="button-beard-yes"
+            >
+              YES
+            </ToggleButton>
+            <ToggleButton
+              active={!beard}
+              onClick={() => setBeard(false)}
+              testId="button-beard-no"
+            >
+              NO
+            </ToggleButton>
+          </ControlRow>
+
+          {beard && opts.facialHair.length > 0 && (
+            <CycleRow
+              label="FACIAL HAIR STYLE"
+              value={featureLabel("facialHair", idx.facialHair)}
+              onPrev={() => cycleFeature("facialHair", -1)}
+              onNext={() => cycleFeature("facialHair", 1)}
+              testId="facialHair"
+            />
           )}
         </div>
       </div>
@@ -372,7 +374,7 @@ export default function PhotofitBuilder({
           {import.meta.env.DEV && (
             <button
               onClick={() => {
-                if (builderFace) onSubmit(20, 20, builderFace);
+                if (builderFace) onSubmit(21, 21, builderFace);
               }}
               className="w-full text-[#999] font-special-elite text-[10px] tracking-wider underline"
               data-testid="button-dev-pass"
@@ -395,7 +397,7 @@ function ControlRow({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="font-oswald text-[10px] text-[#111] tracking-[0.1em] uppercase w-20 flex-shrink-0">
+      <span className="font-oswald text-[10px] text-[#111] tracking-[0.1em] uppercase w-24 flex-shrink-0">
         {label}
       </span>
       <div className="flex items-center gap-1.5 flex-wrap">{children}</div>
@@ -444,7 +446,7 @@ function CycleRow({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="font-oswald text-[10px] text-[#111] tracking-[0.1em] uppercase w-20 flex-shrink-0">
+      <span className="font-oswald text-[10px] text-[#111] tracking-[0.1em] uppercase w-24 flex-shrink-0">
         {label}
       </span>
       <div className="flex items-center gap-1">
@@ -456,7 +458,7 @@ function CycleRow({
           <ChevronLeft className="w-3.5 h-3.5" />
         </button>
         <span
-          className="font-oswald text-[10px] text-[#111] tracking-[0.08em] uppercase w-20 text-center"
+          className="font-oswald text-[10px] text-[#111] tracking-[0.08em] uppercase w-24 text-center"
           data-testid={`text-${testId}-value`}
         >
           {value}
