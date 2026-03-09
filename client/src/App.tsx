@@ -1,10 +1,9 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { useFacesJs } from "@/hooks/useFacesJs";
 import {
   SCENES,
   SKIN_TONES,
-  SKIN_LABELS,
   CONFIG,
   pickRandom,
   shuffle,
@@ -36,65 +35,130 @@ function skinLabelFromColor(color: string): string {
   return "WHITE";
 }
 
+function getCallbackTokens(): { token: string; refreshToken: string } | null {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token");
+  const refreshToken = params.get("refreshToken");
+
+  if (token && refreshToken) {
+    window.history.replaceState({}, "", window.location.pathname);
+    return { token, refreshToken };
+  }
+
+  const hashParams = new URLSearchParams(window.location.hash.replace("#", "?"));
+  const hashToken = hashParams.get("token");
+  const hashRefresh = hashParams.get("refreshToken");
+  if (hashToken && hashRefresh) {
+    window.history.replaceState({}, "", window.location.pathname);
+    return { token: hashToken, refreshToken: hashRefresh };
+  }
+
+  return null;
+}
+
+const initialCallbackTokens = getCallbackTokens();
+
+async function fetchUserApi(token: string): Promise<UserInfo | null> {
+  try {
+    const res = await fetch(
+      `${CONFIG.bedrockBaseUrl}/api/v1/auth/user`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Ocp-Apim-Subscription-Key": CONFIG.subscriptionKey,
+        },
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const displayName =
+      data.displayName ||
+      data.name ||
+      (data.email ? data.email.split("@")[0] : "Detective");
+    return { displayName, email: data.email, picture: data.picture };
+  } catch {
+    return null;
+  }
+}
+
+function persistTokens(token: string, refreshToken: string) {
+  localStorage.setItem("accessToken", token);
+  localStorage.setItem("refreshToken", refreshToken);
+  localStorage.setItem(
+    "passport-token",
+    JSON.stringify({ state: { accessToken: token, refreshToken } })
+  );
+}
+
 function App() {
   const { ready, fGen, fDisp, collectOptions } = useFacesJs();
   const [state, setState] = useState<GameState>({ ...initialGameState });
+  const [pendingAuth, setPendingAuth] = useState<{ user: UserInfo; token: string } | null>(null);
+  const [processingCallback, setProcessingCallback] = useState(!!initialCallbackTokens);
+  const initRef = useRef(false);
 
-  const persistTokens = useCallback((token: string, refreshToken: string) => {
-    localStorage.setItem("accessToken", token);
-    localStorage.setItem("refreshToken", refreshToken);
-    localStorage.setItem(
-      "passport-token",
-      JSON.stringify({ state: { accessToken: token, refreshToken } })
-    );
-  }, []);
+  useEffect(() => {
+    if (initRef.current) return;
+    initRef.current = true;
 
-  const handleAuthCallback = useCallback(() => {
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get("token");
-    const refreshToken = params.get("refreshToken");
-
-    if (token && refreshToken) {
-      window.history.replaceState({}, "", window.location.pathname);
-      return { token, refreshToken };
+    if (initialCallbackTokens) {
+      setProcessingCallback(true);
+      persistTokens(initialCallbackTokens.token, initialCallbackTokens.refreshToken);
+      fetchUserApi(initialCallbackTokens.token).then((user) => {
+        const u = user || { displayName: "Detective" };
+        setPendingAuth({ user: u, token: initialCallbackTokens.token });
+        setProcessingCallback(false);
+      });
+      return;
     }
 
-    const hashParams = new URLSearchParams(window.location.hash.replace("#", "?"));
-    const hashToken = hashParams.get("token");
-    const hashRefresh = hashParams.get("refreshToken");
-    if (hashToken && hashRefresh) {
-      window.history.replaceState({}, "", window.location.pathname);
-      return { token: hashToken, refreshToken: hashRefresh };
+    const storedToken = localStorage.getItem("accessToken");
+    if (storedToken) {
+      setProcessingCallback(true);
+      fetchUserApi(storedToken).then((user) => {
+        if (user) {
+          setPendingAuth({ user, token: storedToken });
+        } else {
+          localStorage.removeItem("accessToken");
+          localStorage.removeItem("refreshToken");
+          localStorage.removeItem("passport-token");
+        }
+        setProcessingCallback(false);
+      });
     }
-
-    return null;
   }, []);
 
-  const fetchUser = useCallback(
-    async (token: string): Promise<UserInfo | null> => {
-      try {
-        const res = await fetch(
-          `${CONFIG.bedrockBaseUrl}/api/v1/auth/user`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Ocp-Apim-Subscription-Key": CONFIG.subscriptionKey,
-            },
-          }
-        );
-        if (!res.ok) return null;
-        const data = await res.json();
-        const displayName =
-          data.displayName ||
-          data.name ||
-          (data.email ? data.email.split("@")[0] : "Detective");
-        return { displayName, email: data.email, picture: data.picture };
-      } catch {
-        return null;
+  useEffect(() => {
+    if (!ready || !pendingAuth) return;
+
+    const { user, token } = pendingAuth;
+    const options = collectOptions();
+    const scene = pickRandom(SCENES);
+    let suspect = fGen();
+    if (!suspect) {
+      for (let i = 0; i < 5 && !suspect; i++) {
+        suspect = fGen();
       }
-    },
-    []
-  );
+      if (!suspect) return;
+    }
+
+    setState({
+      ...initialGameState,
+      screen: "scene_intro",
+      user,
+      accessToken: token,
+      suspectFace: suspect,
+      suspectGender: suspect.body.gender,
+      suspectSkin: skinLabelFromColor(suspect.body.color),
+      suspectHasGlasses: !!suspect.glasses,
+      suspectHasBeard: !!suspect.beard,
+      currentScene: scene,
+      opts: options,
+      retryCount: 0,
+    });
+
+    setPendingAuth(null);
+  }, [ready, pendingAuth, fGen, collectOptions]);
 
   const startNewCrime = useCallback(
     (user: UserInfo, token: string, opts?: FeatureOptions) => {
@@ -109,10 +173,6 @@ function App() {
         }
         if (!suspect) return;
       }
-      const suspectGender = suspect.body.gender;
-      const suspectSkin = skinLabelFromColor(suspect.body.color);
-      const suspectHasGlasses = !!suspect.glasses;
-      const suspectHasBeard = !!suspect.beard;
 
       setState({
         ...initialGameState,
@@ -120,10 +180,10 @@ function App() {
         user,
         accessToken: token,
         suspectFace: suspect,
-        suspectGender,
-        suspectSkin,
-        suspectHasGlasses,
-        suspectHasBeard,
+        suspectGender: suspect.body.gender,
+        suspectSkin: skinLabelFromColor(suspect.body.color),
+        suspectHasGlasses: !!suspect.glasses,
+        suspectHasBeard: !!suspect.beard,
         currentScene: scene,
         opts: options,
         retryCount: 0,
@@ -132,43 +192,20 @@ function App() {
     [ready, fGen, collectOptions]
   );
 
-  useEffect(() => {
-    if (!ready) return;
-
-    const cb = handleAuthCallback();
-    if (cb) {
-      persistTokens(cb.token, cb.refreshToken);
-      fetchUser(cb.token).then((user) => {
-        const u = user || { displayName: "Detective" };
-        startNewCrime(u, cb.token);
-      });
-      return;
-    }
-
-    const storedToken = localStorage.getItem("accessToken");
-    if (storedToken) {
-      fetchUser(storedToken).then((user) => {
-        if (user) {
-          startNewCrime(user, storedToken);
-        } else {
-          localStorage.removeItem("accessToken");
-          localStorage.removeItem("refreshToken");
-          localStorage.removeItem("passport-token");
-        }
-      });
-    }
-  }, [ready]);
-
   const handleLoginSuccess = useCallback(
     async (token: string, refreshToken: string) => {
-      let user = await fetchUser(token);
+      persistTokens(token, refreshToken);
+      let user = await fetchUserApi(token);
       if (!user) {
         user = { displayName: "Detective" };
       }
-      persistTokens(token, refreshToken);
-      startNewCrime(user, token);
+      if (ready) {
+        startNewCrime(user, token);
+      } else {
+        setPendingAuth({ user, token });
+      }
     },
-    [fetchUser, startNewCrime, persistTokens]
+    [ready, startNewCrime]
   );
 
   const handleLogout = useCallback(async () => {
@@ -185,6 +222,10 @@ function App() {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");
     localStorage.removeItem("passport-token");
+    localStorage.removeItem("bedrock:accessToken");
+    localStorage.removeItem("bedrock:refreshToken");
+    sessionStorage.removeItem("bedrock:accessToken");
+    sessionStorage.removeItem("bedrock:refreshToken");
 
     setState({ ...initialGameState });
   }, [state.accessToken]);
@@ -233,12 +274,11 @@ function App() {
       const allFaces = [...relatives, suspect];
       const shuffled = shuffle(allFaces);
       const suspectPos = shuffled.indexOf(suspect);
-      const lineupFaces = shuffled;
 
       setState((prev) => ({
         ...prev,
         screen: "lineup",
-        lineupFaces,
+        lineupFaces: shuffled,
         suspectPos,
         selected: new Set(),
       }));
@@ -309,6 +349,19 @@ function App() {
       startNewCrime(state.user, state.accessToken, state.opts);
     }
   }, [state.user, state.accessToken, state.opts, startNewCrime]);
+
+  if (processingCallback || (pendingAuth && !ready)) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-[#111]">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 border-3 border-[#F5C800] border-t-transparent rounded-full animate-spin" />
+          <p className="font-oswald text-[#F5C800] text-sm tracking-[0.15em] uppercase">
+            SIGNING IN...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!ready && state.screen !== "auth") {
     return (
