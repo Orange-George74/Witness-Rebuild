@@ -136,12 +136,12 @@ export default function BedrockAuth({ onLoginSuccess }: BedrockAuthProps) {
               enableGoogleLogin: true,
               enableEmailLogin: true,
             },
-            panelClass: "container p-2 md:p-8 rounded-2xl max-w-[480px]",
-            buttonClass: "hover:border-orange-500",
-            separatorTextClass: "bg-orange-900 text-gray-500",
-            separatorClass: "bg-orange-900",
-            linkRowClass: "justify-center",
-            headerClass: "justify-center",
+            panelClass: "container p-2 md:p-8 rounded-2xl max-w-[480px] bg-black text-white",
+            buttonClass: "hover:border-orange-500 bg-white text-black",
+            separatorTextClass: "bg-black text-gray-400",
+            separatorClass: "bg-gray-600",
+            linkRowClass: "justify-center text-gray-300",
+            headerClass: "justify-center text-white",
           })
         );
 

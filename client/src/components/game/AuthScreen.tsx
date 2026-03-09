@@ -25,18 +25,18 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
         <div className="flex flex-col items-center gap-6 max-w-md w-full">
           <div className="text-center">
             <h1
-              className="font-oswald font-bold text-[#F5C800] text-5xl md:text-7xl tracking-[0.2em] uppercase mb-2"
+              className="font-oswald font-bold text-[#F5C800] text-4xl md:text-6xl tracking-[0.15em] uppercase mb-2"
               style={{ textShadow: "0 4px 20px rgba(0,0,0,0.8)" }}
               data-testid="text-title"
             >
-              WITNESS
+              THE CRIME HAPPENED
             </h1>
             <div className="w-20 h-[3px] bg-[#CC2200] mx-auto mb-3" />
             <p
               className="font-special-elite text-white/80 text-sm md:text-base tracking-wider"
               data-testid="text-subtitle"
             >
-              FIND THE SUSPECT
+              YOU WERE THERE
             </p>
           </div>
 
