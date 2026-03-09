@@ -83,7 +83,7 @@ export interface GameState {
   verdictFace: FaceObject | null;
   verdictIsReal: boolean;
 
-  currentScene: { image: string; title: string; text: string } | null;
+  currentScene: { imageKey: string; title: string; text: string } | null;
 
   outcomeKey: string | null;
   retryCount: number;

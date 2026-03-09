@@ -1,3 +1,5 @@
+import { SCENE_IMAGES, LINEUP_BG_IMAGES } from "./images";
+
 export const CONFIG = {
   bedrockBaseUrl: "https://api.bedrockpassport.com",
   tenantId: import.meta.env.VITE_BEDROCK_TENANT_ID || "",
@@ -26,31 +28,34 @@ export const FATNESS_MAP: Record<string, number> = {
 export const FATNESS_LABELS = ["NARROW", "SLIM", "MEDIUM", "WIDE", "ROUND"] as const;
 
 export interface Scene {
-  image: string;
+  imageKey: string;
   title: string;
   text: string;
 }
 
 export const SCENES: Scene[] = [
-  { image: "/s1-1.png", title: "Bank Robbery", text: "You were on your morning jog when something caught your eye through the bank window. A figure inside was threatening the teller. As they turned to leave, you got a clear look at their face through the glass." },
-  { image: "/s1-2.png", title: "Hit and Run", text: "It was late at night. You were walking home when a car sped through a red light and struck a pedestrian. The driver stopped briefly, looked around in panic, and you saw their face illuminated by the streetlight before they fled." },
-  { image: "/s1-3.jpg", title: "Pharmacy Heist", text: "You were waiting for your prescription at the pharmacy when a masked figure burst in demanding drugs. In the struggle, their mask slipped for just a moment — long enough for you to see their face." },
-  { image: "/s1-4.png", title: "Park Mugging", text: "You were sitting on a park bench enjoying the afternoon when you heard a scream. A person snatched a jogger's phone and ran past you. You got a clear look at their face as they sprinted by." },
-  { image: "/s1-5.png", title: "Store Burglary", text: "Walking home late, you heard glass shattering. A figure climbed out of a shop window carrying electronics. They looked directly at you under the streetlight before disappearing into the alley." },
-  { image: "/s1-6.png", title: "Bag Snatch", text: "You were sitting at an outdoor café when someone rushed past and snatched a woman's handbag from her chair. You looked up just in time to see their face clearly before they vanished into the crowd." },
-  { image: "/s1-7.png", title: "Car Theft", text: "You were walking to your car in the parking garage when you heard glass breaking. Someone was breaking into a vehicle two rows away. They looked up, startled, and you saw their face before they ran." },
-  { image: "/s1-8.png", title: "Hotel Robbery", text: "You were in your hotel room when you heard shouting from next door. Peering through the peephole, you saw a figure leaving the adjacent room with a bag of valuables. Their face was clearly visible." },
-  { image: "/s1-9.png", title: "Warehouse Arson", text: "Walking home through the industrial district, you smelled smoke. A figure ran from a warehouse that was starting to burn. The flames lit up their face as they passed under a security light." },
-  { image: "/s1-10.png", title: "Tram Pickpocket", text: "You were on a crowded tram when you noticed someone's hand slip into another passenger's coat pocket. When they pulled out a wallet, they caught your eye. You got a good look at them before the next stop." },
-  { image: "/s1-11.png", title: "Jewellery Raid", text: "You were passing a jewellery store when the alarm went off. A figure smashed through the door carrying a display case. They paused to check the street and you locked eyes for a brief moment." },
-  { image: "/s1-12.png", title: "Highway Robbery", text: "Stuck in traffic on the highway, you watched as someone forced the truck ahead to stop. The hijacker jumped out, threatened the driver, and you saw their face through your windshield." },
-  { image: "/s1-13.png", title: "ATM Attack", text: "You were waiting to use the ATM when someone attacked the person ahead of you, grabbing their cash. The attacker turned and ran past you — their face just inches from yours." },
-  { image: "/s1-14.png", title: "Hit and Run", text: "A car ran a red light and struck a pedestrian on the crossing. The driver got out briefly to look, and under the traffic lights you saw their face clearly before they drove off." },
-  { image: "/s1-15.png", title: "Corridor Suspect", text: "Returning to your hotel room late at night, someone walked briskly past you in the narrow corridor. They were carrying items that clearly weren't theirs. You saw their face under the hallway lights." },
+  { imageKey: "s1-1", title: "Bank Robbery", text: "You were on your morning jog when something caught your eye through the bank window. A figure inside was threatening the teller. As they turned to leave, you got a clear look at their face through the glass." },
+  { imageKey: "s1-2", title: "Hit and Run", text: "It was late at night. You were walking home when a car sped through a red light and struck a pedestrian. The driver stopped briefly, looked around in panic, and you saw their face illuminated by the streetlight before they fled." },
+  { imageKey: "s1-3", title: "Pharmacy Heist", text: "You were waiting for your prescription at the pharmacy when a masked figure burst in demanding drugs. In the struggle, their mask slipped for just a moment — long enough for you to see their face." },
+  { imageKey: "s1-4", title: "Park Mugging", text: "You were sitting on a park bench enjoying the afternoon when you heard a scream. A person snatched a jogger's phone and ran past you. You got a clear look at their face as they sprinted by." },
+  { imageKey: "s1-5", title: "Store Burglary", text: "Walking home late, you heard glass shattering. A figure climbed out of a shop window carrying electronics. They looked directly at you under the streetlight before disappearing into the alley." },
+  { imageKey: "s1-6", title: "Bag Snatch", text: "You were sitting at an outdoor café when someone rushed past and snatched a woman's handbag from her chair. You looked up just in time to see their face clearly before they vanished into the crowd." },
+  { imageKey: "s1-7", title: "Car Theft", text: "You were walking to your car in the parking garage when you heard glass breaking. Someone was breaking into a vehicle two rows away. They looked up, startled, and you saw their face before they ran." },
+  { imageKey: "s1-8", title: "Hotel Robbery", text: "You were in your hotel room when you heard shouting from next door. Peering through the peephole, you saw a figure leaving the adjacent room with a bag of valuables. Their face was clearly visible." },
+  { imageKey: "s1-9", title: "Warehouse Arson", text: "Walking home through the industrial district, you smelled smoke. A figure ran from a warehouse that was starting to burn. The flames lit up their face as they passed under a security light." },
+  { imageKey: "s1-10", title: "Tram Pickpocket", text: "You were on a crowded tram when you noticed someone's hand slip into another passenger's coat pocket. When they pulled out a wallet, they caught your eye. You got a good look at them before the next stop." },
+  { imageKey: "s1-11", title: "Jewellery Raid", text: "You were passing a jewellery store when the alarm went off. A figure smashed through the door carrying a display case. They paused to check the street and you locked eyes for a brief moment." },
+  { imageKey: "s1-12", title: "Highway Robbery", text: "Stuck in traffic on the highway, you watched as someone forced the truck ahead to stop. The hijacker jumped out, threatened the driver, and you saw their face through your windshield." },
+  { imageKey: "s1-13", title: "ATM Attack", text: "You were waiting to use the ATM when someone attacked the person ahead of you, grabbing their cash. The attacker turned and ran past you — their face just inches from yours." },
+  { imageKey: "s1-14", title: "Hit and Run", text: "A car ran a red light and struck a pedestrian on the crossing. The driver got out briefly to look, and under the traffic lights you saw their face clearly before they drove off." },
+  { imageKey: "s1-15", title: "Corridor Suspect", text: "Returning to your hotel room late at night, someone walked briskly past you in the narrow corridor. They were carrying items that clearly weren't theirs. You saw their face under the hallway lights." },
 ];
 
-export const LINEUP_BACKGROUNDS = ["/s2-1.png", "/s2-2.png", "/s2-3.png"];
-export const COURTROOM_BACKGROUNDS = ["/s3-1.png", "/s3-2.png", "/s3-3.png"];
+export function getSceneImage(key: string): string | undefined {
+  return SCENE_IMAGES[key];
+}
+
+export const LINEUP_BACKGROUNDS = LINEUP_BG_IMAGES;
 
 export type OutcomeType = "solved" | "warning" | "wrongful" | "instinct" | "unsolved";
 

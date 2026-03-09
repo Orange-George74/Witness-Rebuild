@@ -1,7 +1,5 @@
 import type { FaceObject } from "@/lib/gameTypes";
-import { COURTROOM_BACKGROUNDS, pickRandom } from "@/lib/gameConstants";
 import FaceDisplay from "./FaceDisplay";
-import { useState } from "react";
 
 interface Stage3Props {
   verdictFace: FaceObject;
@@ -14,19 +12,12 @@ export default function Stage3Courtroom({
   displayFn,
   onVerdict,
 }: Stage3Props) {
-  const [bg] = useState(() => pickRandom(COURTROOM_BACKGROUNDS));
-
   return (
     <div
-      className="flex flex-col flex-1 relative"
-      style={{
-        backgroundImage: `url(${bg})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}
+      className="flex flex-col flex-1 relative bg-[#111]"
       data-testid="stage3-courtroom"
     >
-      <div className="absolute inset-0 bg-[#111]/85" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#1a1a2e] via-[#111] to-[#0a0a0a]" />
 
       <div className="relative z-10 flex flex-col items-center justify-center flex-1 p-6 gap-6">
         <h2

@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { FaceObject } from "@/lib/gameTypes";
+import { getSceneImage } from "@/lib/gameConstants";
 import FaceDisplay from "./FaceDisplay";
 
 interface Stage1Props {
-  scene: { image: string; title: string; text: string };
+  scene: { imageKey: string; title: string; text: string };
   suspectFace: FaceObject;
   displayFn: (el: HTMLElement, face: FaceObject) => void;
   retryCount: number;
@@ -110,14 +111,15 @@ export default function Stage1Photofit({
         data-testid="stage1-intro"
       >
         <div className="relative w-full h-48 md:h-64 flex-shrink-0">
-          <img
-            src={scene.image}
-            alt={scene.title}
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
-          />
+          {getSceneImage(scene.imageKey) ? (
+            <img
+              src={getSceneImage(scene.imageKey)}
+              alt={scene.title}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-b from-[#222] to-[#111]" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#F5F0E0]" />
           <div className="absolute bottom-3 left-4 right-4">
             <h2

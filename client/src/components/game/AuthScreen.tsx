@@ -1,5 +1,6 @@
 import { useState } from "react";
 import BedrockAuth from "./BedrockAuth";
+import { SPLASH_IMAGE } from "@/lib/images";
 
 interface AuthScreenProps {
   onLoginSuccess: (token: string, refreshToken: string) => void;
@@ -10,20 +11,13 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
 
   return (
     <div className="relative flex flex-col min-h-screen w-full" data-testid="auth-screen">
-      <picture className="absolute inset-0 z-0">
-        <source
-          media="(min-width: 768px) and (orientation: landscape)"
-          srcSet="/splash.jpg"
-        />
+      <div className="absolute inset-0 z-0">
         <img
-          src="/splash-mobile.jpg"
+          src={SPLASH_IMAGE}
           alt="Crime scene"
           className="w-full h-full object-cover"
-          onError={(e) => {
-            (e.target as HTMLImageElement).style.display = "none";
-          }}
         />
-      </picture>
+      </div>
 
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80 z-10" />
 
