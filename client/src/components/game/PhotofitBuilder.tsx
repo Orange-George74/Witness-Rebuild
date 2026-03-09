@@ -39,15 +39,25 @@ export default function PhotofitBuilder({
   const [idx, setIdx] = useState<FeatureIndices>({ ...initialIdx });
   const [resultMsg, setResultMsg] = useState<{ text: string; pass: boolean } | null>(null);
   const submittedRef = useRef(false);
+  const [baseFace, setBaseFace] = useState<FaceObject | null>(null);
+
+  useEffect(() => {
+    if (!baseFace) {
+      let face: FaceObject | null = null;
+      for (let i = 0; i < 10 && !face; i++) {
+        face = generateFn();
+      }
+      if (face) setBaseFace(face);
+    }
+  }, [generateFn, baseFace]);
 
   const builderFace = useMemo((): FaceObject | null => {
-    const base = generateFn();
-    if (!base) return null;
+    if (!baseFace) return null;
 
     const face: FaceObject = {
-      ...base,
+      ...baseFace,
       body: {
-        ...base.body,
+        ...baseFace.body,
         color: SKIN_TONES[skin],
         gender,
       },
@@ -61,7 +71,7 @@ export default function PhotofitBuilder({
     if (opts.eyebrow[idx.eyebrow]) face.eyebrow = { ...opts.eyebrow[idx.eyebrow] };
 
     if (glasses) {
-      face.glasses = suspectFace.glasses || { id: 1, svg: {} };
+      face.glasses = baseFace.glasses || suspectFace.glasses || { id: "glasses", svg: {} };
     } else {
       face.glasses = undefined;
       delete face.glasses;
@@ -71,7 +81,7 @@ export default function PhotofitBuilder({
       if (opts.beard[idx.beard]) {
         face.beard = { ...opts.beard[idx.beard] };
       } else {
-        face.beard = suspectFace.beard || { id: 1 };
+        face.beard = baseFace.beard || suspectFace.beard || { id: 1 };
       }
     } else {
       face.beard = undefined;
@@ -79,7 +89,7 @@ export default function PhotofitBuilder({
     }
 
     return face;
-  }, [gender, skin, glasses, beard, idx, opts, generateFn, suspectFace]);
+  }, [gender, skin, glasses, beard, idx, opts, baseFace, suspectFace]);
 
   const cycleFeature = useCallback(
     (feature: keyof FeatureIndices, dir: number) => {
@@ -163,6 +173,7 @@ export default function PhotofitBuilder({
     setSkin("WHITE");
     setGlasses(false);
     setBeard(false);
+    setBaseFace(null);
     setIdx({ hair: 0, eye: 0, nose: 0, mouth: 0, eyebrow: 0, beard: 0, fat: 2 });
     onSubmit(-1, 20, builderFace!);
   }, [onSubmit, builderFace]);
