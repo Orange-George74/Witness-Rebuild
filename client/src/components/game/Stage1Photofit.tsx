@@ -30,7 +30,6 @@ export default function Stage1Photofit({
   const [shutterFlash, setShutterFlash] = useState(false);
   const timerRef = useRef<number | null>(null);
   const typewriterRef = useRef<number | null>(null);
-  const skippedRef = useRef(false);
 
   const flashDuration = retryCount > 0 ? 1.5 : 2.0;
 
@@ -41,7 +40,6 @@ export default function Stage1Photofit({
     const text = scene.text;
 
     typewriterRef.current = window.setInterval(() => {
-      if (skippedRef.current) return;
       i++;
       setDisplayedText(text.slice(0, i));
       if (i >= text.length) {
@@ -55,25 +53,11 @@ export default function Stage1Photofit({
     };
   }, [phase, scene.text]);
 
-  useEffect(() => {
-    if (!textComplete && !skippedRef.current) return;
+  const handleGoToWork = useCallback(() => {
     if (phase !== "intro") return;
-
-    const delay = skippedRef.current ? 900 : 1500;
-    const t = window.setTimeout(() => {
-      setPhase("flash");
-    }, delay);
-
-    return () => clearTimeout(t);
-  }, [textComplete, phase]);
-
-  const skipTypewriter = useCallback(() => {
-    if (phase !== "intro" || skippedRef.current) return;
-    skippedRef.current = true;
     if (typewriterRef.current) clearInterval(typewriterRef.current);
-    setDisplayedText(scene.text);
-    setTextComplete(true);
-  }, [phase, scene.text]);
+    setPhase("flash");
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "flash") return;
@@ -106,8 +90,7 @@ export default function Stage1Photofit({
   if (phase === "intro") {
     return (
       <div
-        className="flex flex-col flex-1 cursor-pointer"
-        onClick={skipTypewriter}
+        className="flex flex-col flex-1"
         data-testid="stage1-intro"
       >
         <div className="relative w-full h-48 md:h-64 flex-shrink-0">
@@ -144,11 +127,13 @@ export default function Stage1Photofit({
                 )}
               </p>
             </div>
-            {!textComplete && (
-              <p className="font-special-elite text-[#999] text-xs mt-4 text-center animate-pulse">
-                TAP TO SKIP
-              </p>
-            )}
+            <button
+              onClick={handleGoToWork}
+              className="mt-6 w-full bg-[#CC2200] text-white font-oswald font-bold text-base tracking-[0.15em] uppercase py-3 border-[3px] border-[#111] rounded-sm transition-transform active:scale-[0.98]"
+              data-testid="button-go-to-work"
+            >
+              GO TO WORK
+            </button>
           </div>
         </div>
       </div>
