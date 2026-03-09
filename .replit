@@ -37,3 +37,9 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[userenv]
+
+[userenv.shared]
+VITE_BEDROCK_TENANT_ID = "orangeid-vrl0Pajht2"
+VITE_BEDROCK_SUBSCRIPTION_KEY = "0809ab4332604d248bf791c532619314"
