@@ -86,6 +86,9 @@ export default {
         sans: ["var(--font-sans)"],
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
+        oswald: ["'Oswald'", "sans-serif"],
+        "special-elite": ["'Special Elite'", "serif"],
+        bebas: ["'Bebas Neue'", "sans-serif"],
       },
       keyframes: {
         "accordion-down": {
@@ -96,10 +99,16 @@ export default {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
+        shutter: {
+          "0%": { opacity: "0" },
+          "30%": { opacity: "0.9" },
+          "100%": { opacity: "0" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        shutter: "shutter 200ms ease-out",
       },
     },
   },
