@@ -10,6 +10,46 @@ export default function BedrockAuth({ onLoginSuccess }: BedrockAuthProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
+  const onLoginRef = useRef(onLoginSuccess);
+  onLoginRef.current = onLoginSuccess;
+
+  useEffect(() => {
+    const checkBedrockStorage = () => {
+      const token =
+        localStorage.getItem("bedrock:accessToken") ||
+        sessionStorage.getItem("bedrock:accessToken");
+      const refreshToken =
+        localStorage.getItem("bedrock:refreshToken") ||
+        sessionStorage.getItem("bedrock:refreshToken");
+
+      if (token && refreshToken && mountedRef.current) {
+        onLoginRef.current(token, refreshToken);
+        return true;
+      }
+      return false;
+    };
+
+    const onStorage = (e: StorageEvent) => {
+      if (
+        e.key === "bedrock:accessToken" ||
+        e.key === "passport-token" ||
+        e.key === "accessToken"
+      ) {
+        checkBedrockStorage();
+      }
+    };
+
+    window.addEventListener("storage", onStorage);
+
+    const interval = setInterval(() => {
+      checkBedrockStorage();
+    }, 1000);
+
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      clearInterval(interval);
+    };
+  }, []);
 
   const loadBedrockSDK = useCallback(async () => {
     try {

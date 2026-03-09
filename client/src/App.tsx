@@ -58,6 +58,15 @@ function App() {
       window.history.replaceState({}, "", window.location.pathname);
       return { token, refreshToken };
     }
+
+    const hashParams = new URLSearchParams(window.location.hash.replace("#", "?"));
+    const hashToken = hashParams.get("token");
+    const hashRefresh = hashParams.get("refreshToken");
+    if (hashToken && hashRefresh) {
+      window.history.replaceState({}, "", window.location.pathname);
+      return { token: hashToken, refreshToken: hashRefresh };
+    }
+
     return null;
   }, []);
 
@@ -128,11 +137,10 @@ function App() {
 
     const cb = handleAuthCallback();
     if (cb) {
+      persistTokens(cb.token, cb.refreshToken);
       fetchUser(cb.token).then((user) => {
-        if (user) {
-          persistTokens(cb.token, cb.refreshToken);
-          startNewCrime(user, cb.token);
-        }
+        const u = user || { displayName: "Detective" };
+        startNewCrime(u, cb.token);
       });
       return;
     }
