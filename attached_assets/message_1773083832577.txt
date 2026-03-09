@@ -1,0 +1,387 @@
+# WITNESS — Find the Suspect
+
+A single-page detective memory game where the player witnesses a crime, memorizes the suspect's face, builds a photofit from memory, identifies the suspect in a police lineup, and faces a courtroom verdict.
+
+---
+
+## Game Flow
+
+The game progresses through 5 screens in a fixed linear sequence:
+
+### 1. Auth Screen
+- Full-screen splash image (crime scene with police tape, "WITNESS" title)
+- Desktop image: `splash.jpg` / Mobile image: `splash-mobile.jpg`
+- Single call-to-action button: "HELP SOLVE THE CASE"
+- Clicking the button opens the Bedrock Passport (Orange ID) login widget
+- After successful authentication, the game starts automatically
+- Returning players with a valid stored session skip straight to a new crime
+
+### 2. Stage 1 — Photofit (3 sub-phases)
+
+**Phase A: Scene Intro**
+- A random crime scene is selected from the SCENES array
+- The scene's background image fills the top section
+- The crime narrative is revealed using a typewriter effect (character by character)
+- Tapping/clicking anywhere skips the typewriter and shows the full text immediately
+- After the text completes naturally, there is a ~600ms pause, then a 900ms delay before the face flash. If skipped, only the 900ms delay applies
+
+**Phase B: Face Flash**
+- A full-screen dark overlay appears with the procedurally-generated suspect face (large, centered)
+- A countdown timer shows the remaining time (starts at "2.0 SECONDS", ticks down by 0.1s)
+- A camera shutter effect (white flash) fires when the face appears and disappears
+- After 2.0 seconds, the face is hidden and the builder mode begins
+- On retry (failed photofit), the flash duration is reduced to 1.5 seconds
+
+**Phase C: Photofit Builder**
+- The player builds a face from memory using toggle/cycle controls
+- A "FACE HIDDEN — BUILD FROM MEMORY" overlay covers the suspect reference
+- Controls available:
+  - **Gender**: Toggle MALE / FEMALE
+  - **Skin Tone**: Toggle buttons for WHITE (#FDDBB4), ASIAN (#F0C27F), BROWN (#8D5524), BLACK (#3B1A08)
+  - **Hair**: Cycle through styles with left/right arrows, displays "STYLE 01", "STYLE 02", etc.
+  - **Eyes**: Cycle through styles
+  - **Nose**: Cycle through styles
+  - **Mouth**: Cycle through styles
+  - **Eyebrows**: Cycle through styles
+  - **Face Shape**: Cycle through NARROW, SLIM, MEDIUM, WIDE, ROUND (maps to fatness values 0.1, 0.3, 0.5, 0.7, 0.9)
+  - **Glasses**: Toggle YES / NO (when YES, reuses the suspect's glasses object if available, otherwise falls back to `{ id: 1, svg: {} }`)
+  - **Beard**: Toggle YES / NO (only visible when gender is MALE; if YES, beard style can be cycled through collected options; falls back to suspect's beard object or `{ id: 1 }`)
+- The face preview updates in real-time as controls are changed
+- "SUBMIT PHOTOFIT" button triggers scoring
+
+**Scoring Algorithm:**
+- High weight features (3 points each): Gender, Skin Tone, Has Glasses (bool), Has Beard (bool), Hair Style ID
+- Low weight features (1 point each): Eye ID, Nose ID, Mouth ID, Eyebrow ID, Face Shape (fatness rounded to nearest 0.25)
+- Maximum possible score: 5 × 3 + 5 × 1 = 20
+- Pass threshold: 60% (12/20)
+- On pass: Shows green "PHOTOFIT MATCH: XX% — Proceeding to lineup..." message, then advances to Stage 2 after 1.6 seconds
+- On fail: Shows red message "your description does not match (XX%)" with a "TRY AGAIN" button that resets the builder and re-flashes the face at 1.5s
+
+### 3. Stage 2 — Police Lineup
+- Random lineup background selected from `s2-1.png`, `s2-2.png`, `s2-3.png`
+- 8 faces displayed in a 4-column grid (2 columns on mobile)
+- 1 real suspect + 7 procedurally-generated "relatives" (using faces.js `relative` option based on the suspect's features)
+- Faces are shuffled randomly; each cell shows the face + a number (1-8) + a checkmark indicator
+- Player must select exactly 4 suspects by tapping/clicking face cells
+- Selected cells get a red border highlight, light red background (#ffe0dc), and visible red checkmark
+- A counter shows "X / 4 SELECTED"
+- Maximum 4 selections enforced (shows "MAX 4 SUSPECTS" toast if exceeded)
+- "CONFIRM SELECTION" button appears only when exactly 4 are selected
+- The game tracks whether the real suspect was among the player's 4 selections (`suspectInSel`)
+
+### 4. Stage 3 — Courtroom
+- Random courtroom background selected from `s3-1.png`, `s3-2.png`, `s3-3.png`
+- A single face is presented with the question "IS THIS THE PERPETRATOR?"
+- Two buttons: YES (green) and NO (red)
+- Which face is shown depends on the lineup result:
+  - If suspect WAS in the player's top 4: 70% chance the real suspect is shown, 30% chance a decoy
+  - If suspect was NOT in the player's top 4: always a wrong/decoy face
+- Player makes a final YES or NO decision
+
+### 5. Outcome Screen
+- Shows a verdict banner, the presented face, explanatory text, and optionally reveals the real suspect
+
+**6 possible outcomes:**
+
+| # | Condition | Banner | Banner Color | Text |
+|---|-----------|--------|-------------|------|
+| 1 | Real suspect shown + player said YES | "CASE SOLVED" | Green | "Your memory was the key witness we needed." |
+| 2 | Wrong face shown + real WAS in top 4 + player said YES | "CLOSE CALL" | Orange | "You almost convicted an innocent person." + reveals real suspect |
+| 3 | Wrong face shown + real NOT in top 4 + player said YES | "WRONG IDENTIFICATION" | Red | "Your identification in the lineup was incorrect." + reveals real suspect |
+| 4 | Wrong face shown + real NOT in top 4 + player said NO | "GOOD INSTINCT" | Blue | "Your lineup selection was incorrect." + reveals real suspect |
+| 5 | Real suspect shown + player said NO | "SUSPECT RELEASED" | Dark red | "They almost walked free — right in front of your eyes." |
+| 6 | Wrong face shown + real WAS in top 4 + player said NO | "GOOD INSTINCT" | Blue | "The real suspect is still out there." + reveals real suspect |
+
+- "SHARE RESULT" button: Uses Web Share API (falls back to clipboard copy). Shares text: `WITNESS — {banner}\nPlay at app.orangeweb3.com\n#OrangeAgentJam #WITNESS`
+- "NEW CRIME" button: Restarts the full game cycle from Stage 1
+
+---
+
+## Authentication — Bedrock Passport (Orange ID)
+
+### Credentials
+- **Tenant ID**: stored in CONFIG object in index.html
+- **Subscription Key**: stored in CONFIG object in index.html
+- **Base URL**: `https://api.bedrockpassport.com`
+
+Note: These are client-side credentials embedded in the HTML. The subscription key is a tenant-scoped public key (similar to a Firebase API key), not a secret backend key.
+
+### SDK Loading Flow
+The Bedrock Passport widget is loaded dynamically from their CDN (this is how the official `@bedrock_org/passport` NPM package works internally):
+
+1. Fetch `GET /api/v1/settings/version` with header `Ocp-Apim-Subscription-Key` → returns JSON with `cdnUrl` and `cssUrl`
+2. Load React 18 UMD (`react.production.min.js` + `react-dom.production.min.js`) from unpkg CDN
+3. Create `window.jsxRuntime` shim: `{ jsx: React.createElement, jsxs: React.createElement, Fragment: React.Fragment }`
+4. Load Bedrock CSS from `cssUrl` (contains RainbowKit styles, not Tailwind — Tailwind must be loaded separately)
+5. Load Bedrock JS from `cdnUrl` → exposes `window.Bedrock` with `BedrockPassportProvider` and `LoginPanel` components
+
+### Login Widget Configuration
+The widget is rendered using `React.createElement` (no JSX, no build step):
+```javascript
+React.createElement(
+  Bedrock.BedrockPassportProvider,
+  { baseUrl, tenantId, subscriptionKey, authCallbackUrl },
+  React.createElement(Bedrock.LoginPanel, {
+    title: "Sign in to",
+    logo: "https://irp.cdn-website.com/e81c109a/dms3rep/multi/orange-web3-logo-v2a-20241018.svg",
+    logoAlt: "Orange Web3",
+    showConnectWallet: false,
+    features: {
+      enableWalletConnect: false,
+      enableAppleLogin: true,
+      enableGoogleLogin: true,
+      enableEmailLogin: true,
+    },
+    // Tailwind classes for styling:
+    panelClass: "container p-2 md:p-8 rounded-2xl max-w-[480px]",
+    buttonClass: "hover:border-orange-500",
+    separatorTextClass: "bg-orange-900 text-gray-500",
+    separatorClass: "bg-orange-900",
+    linkRowClass: "justify-center",
+    headerClass: "justify-center",
+  })
+)
+```
+
+### Important Notes
+- The LoginPanel uses Tailwind CSS classes for layout — Tailwind CSS must be available on the page
+- The Bedrock CDN CSS only contains RainbowKit (wallet connect) styles, NOT Tailwind
+- Google OAuth will NOT work inside an iframe (Google blocks it with X-Frame-Options). The widget must render directly on the page
+- The `authCallbackUrl` must be whitelisted in the Bedrock/Orange developer portal at https://developer.orangeweb3.com/
+
+### Auth Callback Flow
+After authentication, Bedrock redirects back to `authCallbackUrl` with URL parameters:
+- `?token=...&refreshToken=...`
+- The app extracts these, cleans the URL with `history.replaceState`, validates the token, then stores it
+
+### Token Storage
+Tokens are stored in `localStorage` under three keys:
+- `accessToken` — the JWT access token
+- `refreshToken` — the refresh token
+- `passport-token` — JSON object: `{ state: { accessToken, refreshToken } }`
+
+### Session Restore
+On page load, the app checks for a stored `accessToken` in localStorage, validates it by calling `GET /api/v1/auth/user`, and if valid, skips the login screen and starts a new crime.
+
+### User Badge
+After successful auth, the user's display name (from `displayName`, `name`, or email prefix) is shown in all screen headers as "🔍 USERNAME".
+
+### Logout
+- Calls `POST /api/v1/auth/logout` with `Authorization: Bearer {token}` header
+- Clears all localStorage keys
+- Returns to the auth screen
+
+### API Endpoints Used
+| Endpoint | Method | Headers | Purpose |
+|----------|--------|---------|---------|
+| `/api/v1/settings/version` | GET | `Ocp-Apim-Subscription-Key` | Get CDN asset URLs |
+| `/api/v1/auth/user` | GET | `Authorization: Bearer`, `Ocp-Apim-Subscription-Key` | Fetch user profile |
+| `/api/v1/auth/logout` | POST | `Authorization: Bearer` | Revoke session |
+
+---
+
+## Face Generation — faces.js
+
+The game uses the open-source [faces.js](https://github.com/zengm-games/facesjs) library for procedural SVG cartoon face generation.
+
+### Library Loading
+Loaded from CDN: `https://cdn.jsdelivr.net/npm/facesjs/dist/faces.js`
+
+### Wrapper Functions
+Two wrapper functions handle different export shapes of the library:
+- `fGen(overrides, opts)` — generates a random face object (calls `faces.generate`)
+- `fDisp(el, face)` — renders a face object into a DOM element (calls `faces.display`)
+
+### Face Object Structure
+A face object contains these feature properties:
+- `body` — contains `color` (skin hex) and `gender` ("male"/"female")
+- `hair` — `{ id: number, ... }`
+- `eye` — `{ id: number, ... }`
+- `nose` — `{ id: number, ... }`
+- `mouth` — `{ id: number, ... }`
+- `eyebrow` — `{ id: number, ... }`
+- `beard` — `{ id: number, ... }` or null
+- `glasses` — object or null
+- `fatness` — number between 0 and 1
+
+### Feature Option Arrays
+At game init, 80 random faces are generated to collect unique feature variants:
+```javascript
+for (let i = 0; i < 80; i++) {
+  const f = fGen();
+  // Collect unique hair.id, eye.id, nose.id, mouth.id, eyebrow.id, beard.id
+}
+```
+These become the options the player cycles through in the photofit builder.
+
+### Lineup Relatives
+For Stage 2, 7 "relatives" are generated using: `fGen(undefined, { relative: suspectFace })`
+This creates faces that look similar to the suspect but with slight variations.
+
+---
+
+## Image Assets
+
+All images are in the `public/` directory.
+
+### Splash Screens
+| File | Purpose |
+|------|---------|
+| `splash.jpg` | Desktop auth screen background (landscape) |
+| `splash-mobile.jpg` | Mobile auth screen background (portrait) |
+
+Uses `<picture>` element with `<source media="(min-width: 768px) and (orientation: landscape)">` for responsive selection.
+
+### Stage 1 — Crime Scene Backgrounds (15 scenes)
+| File | Scene Title | Narrative |
+|------|------------|-----------|
+| `s1-1.png` | Bank Robbery | Morning jog, saw robber through bank window |
+| `s1-2.png` | Hit and Run | Late night walk, witnessed car accident |
+| `s1-3.jpg` | Pharmacy Heist | Waiting for prescription, masked figure's mask slipped |
+| `s1-4.png` | Park Mugging | Sitting on bench, heard a scream |
+| `s1-5.png` | Store Burglary | Walking home late, heard glass shattering |
+| `s1-6.png` | Bag Snatch | Sitting at café, someone snatched a bag |
+| `s1-7.png` | Car Theft | Walking to car, heard glass breaking |
+| `s1-8.png` | Hotel Robbery | Heard shouting from next door |
+| `s1-9.png` | Warehouse Arson | Walking home, smelled smoke |
+| `s1-10.png` | Tram Pickpocket | On a crowded tram, passenger robbed |
+| `s1-11.png` | Jewellery Raid | Passing jewellery store, alarm went off |
+| `s1-12.png` | Highway Robbery | Stuck in traffic, truck ahead forced to stop |
+| `s1-13.png` | ATM Attack | Waiting at ATM, someone attacked person ahead |
+| `s1-14.png` | Hit and Run | Car ran red light, struck pedestrian |
+| `s1-15.png` | Corridor Suspect | Returning to hotel room, someone walked past |
+
+### Stage 2 — Lineup Backgrounds (3 variants)
+`s2-1.png`, `s2-2.png`, `s2-3.png` — randomly selected per game
+
+### Stage 3 — Courtroom Backgrounds (3 variants)
+`s3-1.png`, `s3-2.png`, `s3-3.png` — randomly selected per game
+
+---
+
+## Visual Design System
+
+### Color Palette (CSS Variables)
+| Variable | Hex | Usage |
+|----------|-----|-------|
+| `--yellow` | `#F5C800` | Primary accent, logo text, active states |
+| `--red` | `#CC2200` | Alerts, CTA buttons, borders, fail states |
+| `--black` | `#111111` | Primary background, text |
+| `--white` | `#FFFFFF` | Face boxes, secondary backgrounds |
+| `--cream` | `#F5F0E0` | Main game container background |
+| `--green` | `#1a6b1a` | Success/solved states, YES button |
+| `--blue` | `#1a3a8b` | "Good Instinct" outcome banner |
+| `--orange` | `#CC7700` | "Close Call" outcome banner |
+
+### Typography
+Google Fonts loaded:
+- **Special Elite** (serif) — Body text, narrative, typewriter effect. Gives an official police document feel.
+- **Oswald** (sans-serif, weights 400/700) — Headers, buttons, labels, logo. Bold, modern, uppercase.
+- **Bebas Neue** — Loaded but sparingly used.
+
+### Layout
+- Mobile-first design, centered container
+- `.game-wrap`: max-width 500px, full viewport height, cream background, 4px black borders on sides
+- All screens use flexbox column layout
+- Comic book dot pattern on the body background (radial gradient)
+
+### Key UI Components
+- **Game Header**: Black background, yellow "WITNESS" text, red bottom border, user badge + logout button on the right
+- **Stage Bar**: 3-step progress indicator (PHOTOFIT → LINEUP → COURTROOM) with active/done states
+- **Buttons**: 3px black border, uppercase Oswald font, distinct color variants (`.btn-red`, `.btn-yellow`, `.btn-black`, `.btn-green`, `.btn-outline`)
+- **Toggle Buttons** (`.tog`): Used for gender, glasses, beard, skin tone selectors. Active state: black background with yellow text
+- **Face Grid**: CSS Grid with `repeat(4, 1fr)` columns (2 columns on mobile via media query)
+- **Toast**: Fixed bottom notification bar, slides up on show
+- **Camera Shutter**: Full-screen white overlay that flashes briefly (opacity 0→0.9→0 over ~200ms)
+
+### Outcome Banner Colors
+| CSS Class | Background | Used For |
+|-----------|-----------|----------|
+| `.banner-solved` | `var(--green)` | Case Solved |
+| `.banner-warning` | `var(--orange)` | Close Call |
+| `.banner-wrongful` | `var(--red)` | Wrong Identification |
+| `.banner-instinct` | `var(--blue)` | Good Instinct |
+| `.banner-unsolved` | `var(--black)` #111 with yellow text | Suspect Released |
+
+---
+
+## Game State Object
+
+```javascript
+let G = {
+  // Suspect (generated at game start)
+  suspectFace: null,       // Full faces.js face object
+  suspectGender: null,     // "male" or "female"
+  suspectSkin: null,       // "WHITE", "ASIAN", "BROWN", or "BLACK"
+  suspectHasGlasses: false,
+  suspectHasBeard: false,
+
+  // Builder (player's photofit)
+  builderFace: null,       // Current builder face object
+  builderGender: "male",
+  builderSkin: "WHITE",
+  builderGlasses: false,
+  builderBeard: false,
+
+  // Feature option arrays and current indices
+  opts: { hair:[], eye:[], nose:[], mouth:[], eyebrow:[], beard:[] },
+  idx:  { hair:0, eye:0, nose:0, mouth:0, eyebrow:0, beard:0, fat:2 },
+
+  // Lineup state
+  lineupFaces: [],         // Array of 8 face objects
+  suspectPos: -1,          // Index of real suspect in lineup
+  selected: new Set(),     // Player's selected face indices
+  suspectInSel: false,     // Was the real suspect in the player's 4 selections?
+
+  // Courtroom state
+  verdictFace: null,       // The face shown in courtroom
+  verdictIsReal: false,    // Is it the real suspect?
+  outcomeType: null,       // "solved", "warning", "wrongful", "instinct", "unsolved"
+
+  // Scene
+  currentScene: null,      // Current SCENES entry { image, title, text }
+};
+```
+
+---
+
+## Technical Architecture
+
+### Current Setup
+- Single HTML file (`public/index.html`) containing all CSS, HTML, and JavaScript
+- Served by Python's built-in `http.server` on port 5000: `python -m http.server 5000 --bind 0.0.0.0 --directory public`
+- No build step, no bundler, no framework
+- External dependencies loaded via CDN: faces.js, Tailwind CSS, React 18 (for Bedrock widget only)
+
+### External Dependencies
+| Library | CDN URL | Purpose |
+|---------|---------|---------|
+| faces.js | `cdn.jsdelivr.net/npm/facesjs/dist/faces.js` | Procedural face generation |
+| Tailwind CSS | `cdn.tailwindcss.com` | Required for Bedrock LoginPanel styling |
+| React 18 | `unpkg.com/react@18/umd/react.production.min.js` | Required for Bedrock widget rendering |
+| ReactDOM 18 | `unpkg.com/react-dom@18/umd/react-dom.production.min.js` | Required for Bedrock widget rendering |
+| Bedrock Passport | Dynamic CDN (from version API) | Authentication widget |
+
+### Key Functions Reference
+| Function | Purpose |
+|----------|---------|
+| `init()` | Boot: check auth callback → restore session → start game |
+| `newCrime()` | Start a new game: pick scene, generate suspect, reset builder |
+| `startTypewriter()` | Animate scene narrative text |
+| `doFaceFlash(ms)` | Show suspect face for countdown duration |
+| `renderBuilder()` | Update photofit preview from current builder state |
+| `calcScore()` | Calculate photofit match percentage |
+| `submitPhotofit()` | Score and advance or retry |
+| `goStage2()` | Generate lineup (1 real + 7 relatives), build grid |
+| `goStage3()` | Pick courtroom face (70/30 logic), show verdict question |
+| `giveVerdict(saidYes)` | Determine outcome, populate outcome screen |
+| `connectOrangeID()` | Load Bedrock SDK and show login widget |
+| `handleAuthCallback()` | Extract tokens from URL, validate, store |
+| `restoreSession()` | Check localStorage for valid session |
+| `handleLogout()` | Call logout API, clear storage, return to auth |
+
+---
+
+## Social Sharing
+- Share text format: `WITNESS — {outcome banner}\nPlay at app.orangeweb3.com\n#OrangeAgentJam #WITNESS`
+- Uses Web Share API when available, falls back to clipboard copy with "COPIED TO CLIPBOARD" toast
