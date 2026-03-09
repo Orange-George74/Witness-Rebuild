@@ -35,6 +35,7 @@ export function useFacesJs() {
         const merged = {
           ...base,
           body: { gender: "male", ...(base.body || {}) },
+          accessories: { id: "none", ...(base.accessories || {}) },
         };
         return facesLib.generate(merged, opts) as FaceObject;
       } catch (e) {
