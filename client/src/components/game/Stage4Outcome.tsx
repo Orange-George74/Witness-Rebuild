@@ -40,6 +40,7 @@ export default function Stage4Outcome({
   }, [outcome.banner]);
 
   const isUnsolved = outcomeKey === "unsolved";
+  const isCaseCold = outcomeKey === "case_cold";
 
   return (
     <div className="flex flex-col flex-1 bg-[#111]" data-testid="stage4-outcome">
@@ -60,9 +61,37 @@ export default function Stage4Outcome({
       </div>
 
       <div className="flex flex-col items-center gap-5 p-6 flex-1">
-        <div className="bg-white border-[3px] border-[#333] p-3 rounded-sm">
-          <FaceDisplay face={verdictFace} displayFn={displayFn} size={160} />
-        </div>
+        {isCaseCold ? (
+          <div className="flex flex-col items-center gap-2">
+            <p className="font-oswald text-[#F5C800] text-xs tracking-[0.15em] uppercase">
+              THE SUSPECT YOU MISSED
+            </p>
+            <div className="bg-white border-[3px] border-[#F5C800] p-3 rounded-sm">
+              <FaceDisplay face={suspectFace} displayFn={displayFn} size={160} />
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="bg-white border-[3px] border-[#333] p-3 rounded-sm">
+              <FaceDisplay face={verdictFace} displayFn={displayFn} size={160} />
+            </div>
+
+            {outcome.showRealSuspect && (
+              <div className="flex flex-col items-center gap-2 mt-2">
+                <p className="font-oswald text-[#F5C800] text-xs tracking-[0.15em] uppercase">
+                  THE REAL SUSPECT
+                </p>
+                <div className="bg-white border-[3px] border-[#F5C800] p-3 rounded-sm">
+                  <FaceDisplay
+                    face={suspectFace}
+                    displayFn={displayFn}
+                    size={120}
+                  />
+                </div>
+              </div>
+            )}
+          </>
+        )}
 
         <p
           className="font-special-elite text-gray-300 text-center text-sm md:text-base max-w-sm leading-relaxed"
@@ -70,21 +99,6 @@ export default function Stage4Outcome({
         >
           {outcome.text}
         </p>
-
-        {outcome.showRealSuspect && (
-          <div className="flex flex-col items-center gap-2 mt-2">
-            <p className="font-oswald text-[#F5C800] text-xs tracking-[0.15em] uppercase">
-              THE REAL SUSPECT
-            </p>
-            <div className="bg-white border-[3px] border-[#F5C800] p-3 rounded-sm">
-              <FaceDisplay
-                face={suspectFace}
-                displayFn={displayFn}
-                size={120}
-              />
-            </div>
-          </div>
-        )}
 
         <div className="flex flex-col gap-3 w-full max-w-xs mt-auto">
           <button

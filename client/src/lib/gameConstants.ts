@@ -105,6 +105,12 @@ export const OUTCOMES: Record<string, OutcomeInfo> = {
     text: "The real suspect is still out there.",
     showRealSuspect: true,
   },
+  case_cold: {
+    banner: "CASE GONE COLD",
+    color: "#333333",
+    text: "After three attempts, your description was not close enough. The suspect remains unidentified.",
+    showRealSuspect: true,
+  },
 };
 
 export function pickRandom<T>(arr: T[]): T {

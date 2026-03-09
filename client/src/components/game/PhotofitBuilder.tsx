@@ -8,6 +8,7 @@ interface PhotofitBuilderProps {
   suspectFace: FaceObject;
   opts: FeatureOptions;
   initialIdx: FeatureIndices;
+  retryCount: number;
   generateFn: (overrides?: any, opts?: any) => FaceObject | null;
   displayFn: (el: HTMLElement, face: FaceObject) => void;
   onSubmit: (score: number, maxScore: number, builderFace: FaceObject) => void;
@@ -25,10 +26,12 @@ export default function PhotofitBuilder({
   suspectFace,
   opts,
   initialIdx,
+  retryCount,
   generateFn,
   displayFn,
   onSubmit,
 }: PhotofitBuilderProps) {
+  const attemptsRemaining = 3 - retryCount;
   const [gender, setGender] = useState<"male" | "female">("male");
   const [skin, setSkin] = useState<SkinLabel>("WHITE");
   const [glasses, setGlasses] = useState(false);
@@ -142,8 +145,12 @@ export default function PhotofitBuilder({
         onSubmit(score, maxScore, builderFace);
       }, 1600);
     } else {
+      const remaining = attemptsRemaining - 1;
+      const retryText = remaining > 0
+        ? `Your description does not match (${pct}%). ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`
+        : `Your description does not match (${pct}%). No attempts remaining.`;
       setResultMsg({
-        text: `Your description does not match (${pct}%)`,
+        text: retryText,
         pass: false,
       });
     }
@@ -178,6 +185,12 @@ export default function PhotofitBuilder({
 
           <div className="bg-[#111] text-[#F5C800] font-oswald text-[10px] tracking-[0.15em] uppercase px-3 py-1.5 text-center w-full max-w-[210px] rounded-sm">
             FACE HIDDEN — BUILD FROM MEMORY
+          </div>
+          <div
+            className="font-oswald text-[10px] tracking-[0.1em] uppercase text-[#CC2200] text-center"
+            data-testid="text-attempts"
+          >
+            ATTEMPT {retryCount + 1} OF 3
           </div>
         </div>
 
@@ -330,7 +343,7 @@ export default function PhotofitBuilder({
               className="block mx-auto mt-2 bg-[#CC2200] text-white font-oswald text-xs tracking-[0.1em] uppercase px-6 py-2 border-[2px] border-[#111] rounded-sm"
               data-testid="button-retry"
             >
-              TRY AGAIN
+              {attemptsRemaining > 1 ? "TRY AGAIN" : "CASE CLOSED"}
             </button>
           )}
         </div>

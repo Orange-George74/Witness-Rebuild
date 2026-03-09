@@ -188,11 +188,24 @@ function App() {
   const handlePhotofitSubmit = useCallback(
     (score: number, maxScore: number, builderFace: FaceObject) => {
       if (score === -1) {
-        setState((prev) => ({
-          ...prev,
-          screen: "face_flash",
-          retryCount: prev.retryCount + 1,
-        }));
+        setState((prev) => {
+          const newRetryCount = prev.retryCount + 1;
+          if (newRetryCount >= 3) {
+            return {
+              ...prev,
+              screen: "outcome",
+              outcomeKey: "case_cold",
+              verdictFace: prev.suspectFace,
+              verdictIsReal: false,
+              retryCount: newRetryCount,
+            };
+          }
+          return {
+            ...prev,
+            screen: "face_flash",
+            retryCount: newRetryCount,
+          };
+        });
         return;
       }
 
@@ -340,6 +353,7 @@ function App() {
               suspectFace={state.suspectFace}
               opts={state.opts}
               initialIdx={state.idx}
+              retryCount={state.retryCount}
               generateFn={fGen}
               displayFn={fDisp}
               onSubmit={handlePhotofitSubmit}
