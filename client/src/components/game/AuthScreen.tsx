@@ -4,9 +4,11 @@ import { SPLASH_IMAGE } from "@/lib/images";
 
 interface AuthScreenProps {
   onLoginSuccess: (token: string, refreshToken: string) => void;
+  onGuestPlay?: () => void;
+  hasPass?: boolean;
 }
 
-export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
+export default function AuthScreen({ onLoginSuccess, onGuestPlay, hasPass }: AuthScreenProps) {
   const [showLogin, setShowLogin] = useState(false);
 
   return (
@@ -41,17 +43,37 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
           </div>
 
           {!showLogin ? (
-            <button
-              onClick={() => setShowLogin(true)}
-              className="mt-8 bg-[#CC2200] text-white font-oswald font-bold text-lg tracking-[0.15em] uppercase px-10 py-4 border-[3px] border-[#111] rounded-sm transition-transform active:scale-[0.98]"
-              style={{ textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}
-              data-testid="button-start"
-            >
-              HELP SOLVE THE CASE
-            </button>
+            <div className="flex flex-col items-center gap-3 mt-8">
+              <button
+                onClick={() => setShowLogin(true)}
+                className="bg-[#CC2200] text-white font-oswald font-bold text-lg tracking-[0.15em] uppercase px-10 py-4 border-[3px] border-[#111] rounded-sm transition-transform active:scale-[0.98]"
+                style={{ textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}
+                data-testid="button-start"
+              >
+                HELP SOLVE THE CASE
+              </button>
+              {onGuestPlay && (
+                <button
+                  onClick={onGuestPlay}
+                  className="font-special-elite text-white/60 text-sm tracking-wider underline transition-colors hover:text-white/90"
+                  data-testid="button-guest"
+                >
+                  Play as Guest
+                </button>
+              )}
+            </div>
           ) : (
             <div className="w-full mt-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <BedrockAuth onLoginSuccess={onLoginSuccess} />
+              {onGuestPlay && (
+                <button
+                  onClick={onGuestPlay}
+                  className="mt-3 w-full font-special-elite text-white/60 text-sm tracking-wider underline text-center transition-colors hover:text-white/90"
+                  data-testid="button-guest-login"
+                >
+                  Play as Guest
+                </button>
+              )}
             </div>
           )}
         </div>

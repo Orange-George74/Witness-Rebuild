@@ -17,6 +17,13 @@ import type {
   FeatureIndices,
 } from "@/lib/gameTypes";
 import { initialGameState } from "@/lib/gameTypes";
+import {
+  capturePassToken,
+  redeemPass,
+  checkPassStatus,
+  type PassStatus,
+  PURCHASE_URL,
+} from "@/lib/gamePass";
 
 import AuthScreen from "@/components/game/AuthScreen";
 import GameHeader from "@/components/game/GameHeader";
@@ -26,6 +33,7 @@ import PhotofitBuilder from "@/components/game/PhotofitBuilder";
 import Stage2Lineup from "@/components/game/Stage2Lineup";
 import Stage3Courtroom from "@/components/game/Stage3Courtroom";
 import Stage4Outcome from "@/components/game/Stage4Outcome";
+import GamePassTimer from "@/components/game/GamePassTimer";
 
 function skinLabelFromColor(color: string): string {
   const c = color?.toUpperCase();
@@ -41,7 +49,10 @@ function getCallbackTokens(): { token: string; refreshToken: string } | null {
   const refreshToken = params.get("refreshToken");
 
   if (token && refreshToken) {
-    window.history.replaceState({}, "", window.location.pathname);
+    const newUrl = new URL(window.location.href);
+    newUrl.searchParams.delete("token");
+    newUrl.searchParams.delete("refreshToken");
+    window.history.replaceState({}, "", newUrl.pathname + newUrl.search);
     return { token, refreshToken };
   }
 
@@ -57,6 +68,7 @@ function getCallbackTokens(): { token: string; refreshToken: string } | null {
 }
 
 const initialCallbackTokens = getCallbackTokens();
+const initialPassToken = capturePassToken();
 
 async function fetchUserApi(token: string): Promise<UserInfo | null> {
   try {
@@ -95,6 +107,9 @@ function App() {
   const [state, setState] = useState<GameState>({ ...initialGameState });
   const [pendingAuth, setPendingAuth] = useState<{ user: UserInfo; token: string } | null>(null);
   const [processingCallback, setProcessingCallback] = useState(!!initialCallbackTokens);
+  const [passStatus, setPassStatus] = useState<PassStatus | null>(null);
+  const [passExpired, setPassExpired] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
   const initRef = useRef(false);
 
   useEffect(() => {
@@ -131,37 +146,55 @@ function App() {
   useEffect(() => {
     if (!ready || !pendingAuth) return;
 
-    const { user, token } = pendingAuth;
-    const options = collectOptions();
-    const scene = pickRandom(SCENES);
-    let suspect = fGen();
-    if (!suspect) {
-      for (let i = 0; i < 5 && !suspect; i++) {
-        suspect = fGen();
+    const startGame = async () => {
+      const { user, token } = pendingAuth;
+
+      const passToken = sessionStorage.getItem("game_pass_token");
+      if (passToken) {
+        const status = await redeemPass(passToken);
+        setPassStatus(status);
+        if (!status.valid) {
+          setPassExpired(true);
+        }
       }
-      if (!suspect) return;
-    }
 
-    setState({
-      ...initialGameState,
-      screen: "scene_intro",
-      user,
-      accessToken: token,
-      suspectFace: suspect,
-      suspectSkin: skinLabelFromColor(suspect.body.color),
-      suspectHasGlasses: !!(suspect.glasses && suspect.glasses.id && suspect.glasses.id !== "none"),
-      suspectHasBeard: !!(suspect.facialHair && suspect.facialHair.id && suspect.facialHair.id !== "none"),
-      currentScene: scene,
-      opts: options,
-      retryCount: 0,
-    });
+      const options = collectOptions();
+      const scene = pickRandom(SCENES);
+      let suspect = fGen();
+      if (!suspect) {
+        for (let i = 0; i < 5 && !suspect; i++) {
+          suspect = fGen();
+        }
+        if (!suspect) return;
+      }
 
-    setPendingAuth(null);
+      setState({
+        ...initialGameState,
+        screen: "scene_intro",
+        user,
+        accessToken: token,
+        suspectFace: suspect,
+        suspectSkin: skinLabelFromColor(suspect.body.color),
+        suspectHasGlasses: !!(suspect.glasses && suspect.glasses.id && suspect.glasses.id !== "none"),
+        suspectHasBeard: !!(suspect.facialHair && suspect.facialHair.id && suspect.facialHair.id !== "none"),
+        currentScene: scene,
+        opts: options,
+        retryCount: 0,
+      });
+
+      setPendingAuth(null);
+    };
+
+    startGame();
   }, [ready, pendingAuth, fGen, collectOptions]);
 
   const startNewCrime = useCallback(
     (user: UserInfo, token: string, opts?: FeatureOptions) => {
       if (!ready) return;
+
+      if (passExpired && !isGuest) {
+        return;
+      }
 
       const options = opts || collectOptions();
       const scene = pickRandom(SCENES);
@@ -187,7 +220,7 @@ function App() {
         retryCount: 0,
       });
     },
-    [ready, fGen, collectOptions]
+    [ready, fGen, collectOptions, passExpired, isGuest]
   );
 
   const handleLoginSuccess = useCallback(
@@ -206,9 +239,19 @@ function App() {
     [ready, startNewCrime]
   );
 
+  const handleGuestPlay = useCallback(() => {
+    setIsGuest(true);
+    const guestUser: UserInfo = { displayName: "Guest Detective" };
+    if (ready) {
+      startNewCrime(guestUser, "guest");
+    } else {
+      setPendingAuth({ user: guestUser, token: "guest" });
+    }
+  }, [ready, startNewCrime]);
+
   const handleLogout = useCallback(async () => {
     const token = state.accessToken;
-    if (token) {
+    if (token && token !== "guest") {
       try {
         await fetch(`${CONFIG.bedrockBaseUrl}/api/v1/auth/logout`, {
           method: "POST",
@@ -225,6 +268,9 @@ function App() {
     sessionStorage.removeItem("bedrock:accessToken");
     sessionStorage.removeItem("bedrock:refreshToken");
 
+    setIsGuest(false);
+    setPassStatus(null);
+    setPassExpired(false);
     setState({ ...initialGameState });
   }, [state.accessToken]);
 
@@ -342,11 +388,31 @@ function App() {
     [state.verdictIsReal, state.suspectInSel]
   );
 
+  const handlePassExpired = useCallback(() => {
+    setPassExpired(true);
+  }, []);
+
   const handleNewCrime = useCallback(() => {
-    if (state.user && state.accessToken) {
-      startNewCrime(state.user, state.accessToken, state.opts);
+    if (passExpired && !isGuest) {
+      return;
     }
-  }, [state.user, state.accessToken, state.opts, startNewCrime]);
+
+    if (state.user && state.accessToken) {
+      const passToken = sessionStorage.getItem("game_pass_token");
+      if (passToken && !isGuest) {
+        checkPassStatus(passToken).then((status) => {
+          setPassStatus(status);
+          if (status.valid) {
+            startNewCrime(state.user!, state.accessToken!, state.opts);
+          } else {
+            setPassExpired(true);
+          }
+        });
+      } else {
+        startNewCrime(state.user, state.accessToken, state.opts);
+      }
+    }
+  }, [state.user, state.accessToken, state.opts, startNewCrime, passExpired, isGuest]);
 
   if (processingCallback || (pendingAuth && !ready)) {
     return (
@@ -375,16 +441,47 @@ function App() {
   }
 
   if (state.screen === "auth") {
-    return <AuthScreen onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <AuthScreen
+        onLoginSuccess={handleLoginSuccess}
+        onGuestPlay={handleGuestPlay}
+        hasPass={!!initialPassToken}
+      />
+    );
   }
 
   return (
     <div className="flex flex-col min-h-screen bg-[#111]">
       <div className="flex flex-col min-h-screen max-w-[500px] mx-auto w-full border-x-[4px] border-[#111] bg-[#F5F0E0] relative">
-        <GameHeader user={state.user} onLogout={handleLogout} />
+        <GameHeader
+          user={state.user}
+          onLogout={handleLogout}
+          timerSlot={
+            passStatus?.endsAt ? (
+              <GamePassTimer endsAt={passStatus.endsAt} onExpired={handlePassExpired} />
+            ) : null
+          }
+        />
         <StageBar screen={state.screen} />
 
         <div className="flex flex-col flex-1 overflow-hidden">
+          {passExpired && !isGuest && state.screen === "outcome" && (
+            <div className="bg-[#CC2200]/20 border-b border-[#CC2200] px-4 py-3 text-center">
+              <p className="font-oswald text-[#CC2200] text-xs tracking-[0.1em] uppercase">
+                GAME PASS EXPIRED
+              </p>
+              <a
+                href={PURCHASE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-oswald text-[#F5C800] text-xs tracking-[0.1em] uppercase underline mt-1 inline-block"
+                data-testid="link-buy-pass"
+              >
+                GET ANOTHER PASS
+              </a>
+            </div>
+          )}
+
           {state.screen === "scene_intro" && state.currentScene && state.suspectFace && (
             <Stage1Photofit
               scene={state.currentScene}
