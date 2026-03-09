@@ -17,6 +17,9 @@ import s1_15 from "@assets/s1-15_1773085456918.png";
 import s2_1 from "@assets/s2-1_1773085469599.png";
 import s2_2 from "@assets/s2-2_1773085469600.png";
 import s2_3 from "@assets/s2-3_1773085469601.png";
+import s3_1 from "@assets/s3-1_1773086163350.png";
+import s3_2 from "@assets/s3-2_1773086163351.png";
+import s3_3 from "@assets/s3-3_1773086163351.png";
 
 export const SPLASH_IMAGE = splash;
 
@@ -39,3 +42,5 @@ export const SCENE_IMAGES: Record<string, string> = {
 };
 
 export const LINEUP_BG_IMAGES: string[] = [s2_1, s2_2, s2_3];
+
+export const COURTROOM_BG_IMAGES: string[] = [s3_1, s3_2, s3_3];

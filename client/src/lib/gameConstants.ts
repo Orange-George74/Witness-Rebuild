@@ -1,4 +1,4 @@
-import { SCENE_IMAGES, LINEUP_BG_IMAGES } from "./images";
+import { SCENE_IMAGES, LINEUP_BG_IMAGES, COURTROOM_BG_IMAGES } from "./images";
 
 export const CONFIG = {
   bedrockBaseUrl: "https://api.bedrockpassport.com",
@@ -56,6 +56,8 @@ export function getSceneImage(key: string): string | undefined {
 }
 
 export const LINEUP_BACKGROUNDS = LINEUP_BG_IMAGES;
+
+export const COURTROOM_BACKGROUNDS = COURTROOM_BG_IMAGES;
 
 export type OutcomeType = "solved" | "warning" | "wrongful" | "instinct" | "unsolved";
 
